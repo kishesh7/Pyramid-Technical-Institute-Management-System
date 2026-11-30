@@ -112,8 +112,8 @@ function DashboardShellContent({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[linear-gradient(180deg,#075985_0%,#0369a1_58%,#0c4a6e_100%)] text-white shadow-[12px_0_40px_rgba(14,116,144,0.16)] transition-transform lg:translate-x-0 ${
-          menuOpen ? "translate-x-0" : "-translate-x-full"
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col  bg-linear-to-b from-[#3DA1D6] to-[#2ba4e6] text-white shadow-[12px_0_40px_rgba(61,161,214,0.16)]transition-transform lg:translate-x-0 ${
+    menuOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <div className="flex h-20 items-center justify-center border-b border-slate-200 bg-[#f5f5f5] px-4">
