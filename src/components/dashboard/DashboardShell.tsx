@@ -23,6 +23,7 @@ const navigation = [
   { label: "Donors", href: "/dashboard/donors", icon: "" },
   { label: "Programs", href: "/dashboard/programs", icon: "" },
   { label: "Gallery", href: "/dashboard/gallery", icon: "" },
+  { label: "Notice Management", href: "/dashboard/notices", icon: "" },
   { label: "Reports", href: "/dashboard/reports", icon: "" },
   { label: "Change password", href: "/dashboard/settings/password", icon: "" },
 ];

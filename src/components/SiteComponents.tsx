@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import pyramidLogo from "@/assets/images/pyramidlogo.jpeg";
+import LatestNoticeTicker from "@/components/LatestNoticeTicker";
 import { useEffect, useState, type ReactNode } from "react";
 
 export type TrainingTab = "upcoming" | "ongoing" | "completed";
@@ -74,60 +75,67 @@ export function BrandMark() {
 export function SiteHeader({
   links,
   menuOpen,
+  tickerVisible,
   onMenuToggle,
   onNavigate,
+  onTickerVisibilityChange,
 }: {
   links: SiteLink[];
   menuOpen: boolean;
+  tickerVisible: boolean;
   onMenuToggle: () => void;
   onNavigate: () => void;
+  onTickerVisibilityChange: (visible: boolean) => void;
 }) {
   return (
     <>
-      <div className="fixed inset-x-0 top-0 z-50 bg-linear-to-r from-sky-800 to-teal-700 px-3 py-2 text-center text-[11px] font-medium text-white sm:px-5 sm:text-sm">
-        🎓 New Batch Starting: Computer Hardware &amp; Networking —{" "}
-        <a className="font-bold text-amber-300 hover:text-amber-200" href="#register" onClick={onNavigate}>
-          Apply Now →
-        </a>
-      </div>
-      <header className="fixed inset-x-0 top-9 z-40 border-b border-sky-100 bg-white/95 shadow-sm backdrop-blur-xl">
-        <nav className="mx-auto flex h-17 max-w-7xl items-center justify-between px-5 lg:px-10" aria-label="Main navigation">
-          <a className="flex items-center gap-3" href="#" onClick={onNavigate}>
-            <BrandMark />
-            <span>
-              <span className="block font-display text-sm font-bold leading-tight text-sky-900 sm:text-base">Pyramid Technical Institute</span>
-              <span className="mt-0.5 block text-[9px] uppercase tracking-[0.12em] text-sky-600">Itahari, Sunsari · Est. 2011</span>
-            </span>
+      <div className="fixed inset-x-0 top-0 z-50">
+        <div className="flex h-9 items-center justify-center bg-linear-to-r from-sky-800 to-teal-700 px-3 text-center text-[11px] font-medium text-white sm:px-5 sm:text-sm">
+          🎓 New Batch Starting: Computer Hardware &amp; Networking —{" "}
+          <a className="font-bold text-amber-300 hover:text-amber-200" href="#register" onClick={onNavigate}>
+            Apply Now →
           </a>
-          <ul className="hidden items-center gap-1 xl:flex">
-            {links.map((link) => (
-              <li key={link.href}>
-                <a className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-sky-50 hover:text-sky-800" href={link.href}>
-                  {link.label}
+        </div>
+        <header className="border-b border-sky-100 bg-white/95 shadow-sm backdrop-blur-xl">
+          <nav className="mx-auto flex h-17 max-w-7xl items-center justify-between px-5 lg:px-10" aria-label="Main navigation">
+            <a className="flex items-center gap-3" href="#" onClick={onNavigate}>
+              <BrandMark />
+              <span>
+                <span className="block font-display text-sm font-bold leading-tight text-sky-900 sm:text-base">Pyramid Technical Institute</span>
+                <span className="mt-0.5 block text-[9px] uppercase tracking-[0.12em] text-sky-600">Itahari, Sunsari · Est. 2011</span>
+              </span>
+            </a>
+            <ul className="hidden items-center gap-1 xl:flex">
+              {links.map((link) => (
+                <li key={link.href}>
+                  <a className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-sky-50 hover:text-sky-800" href={link.href}>
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+              <li>
+                <a className="ml-1 rounded-xl bg-linear-to-r from-sky-600 to-sky-800 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-600/20 transition hover:-translate-y-0.5" href="#register">
+                  Enroll Now
                 </a>
               </li>
-            ))}
-            <li>
-              <a className="ml-1 rounded-xl bg-linear-to-r from-sky-600 to-sky-800 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-600/20 transition hover:-translate-y-0.5" href="#register">
-                Enroll Now
-              </a>
-            </li>
-          </ul>
-          <button
-            aria-expanded={menuOpen}
-            aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-            className="flex flex-col gap-1.5 rounded-lg p-2 text-sky-800 hover:bg-sky-50 xl:hidden"
-            onClick={onMenuToggle}
-            type="button"
-          >
-            <span className="h-0.5 w-6 rounded bg-current" />
-            <span className="h-0.5 w-6 rounded bg-current" />
-            <span className="h-0.5 w-6 rounded bg-current" />
-          </button>
-        </nav>
-      </header>
+            </ul>
+            <button
+              aria-expanded={menuOpen}
+              aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+              className="flex flex-col gap-1.5 rounded-lg p-2 text-sky-800 hover:bg-sky-50 xl:hidden"
+              onClick={onMenuToggle}
+              type="button"
+            >
+              <span className="h-0.5 w-6 rounded bg-current" />
+              <span className="h-0.5 w-6 rounded bg-current" />
+              <span className="h-0.5 w-6 rounded bg-current" />
+            </button>
+          </nav>
+        </header>
+        <LatestNoticeTicker onVisibilityChange={onTickerVisibilityChange} />
+      </div>
       {menuOpen && (
-        <nav className="fixed inset-x-0 bottom-0 top-[6.6rem] z-30 flex flex-col gap-1 bg-white px-6 pb-10 pt-5 shadow-xl xl:hidden" aria-label="Mobile navigation">
+        <nav className={`fixed inset-x-0 bottom-0 z-30 flex flex-col gap-1 bg-white px-6 pb-10 pt-5 shadow-xl xl:hidden ${tickerVisible ? "top-[8.85rem]" : "top-[6.6rem]"}`} aria-label="Mobile navigation">
           {links.map((link) => (
             <a
               className="border-b border-sky-100 py-4 text-lg font-medium text-slate-700"

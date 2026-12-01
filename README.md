@@ -40,6 +40,16 @@ The seed script is idempotent: it reuses the training project and skips program 
 
 Administrators can issue certificates for completed students with a passport photo and download a generated PDF from the certificate dashboard. Each PDF includes a QR code linking to `/verify/[verificationId]`, where the certificate status is checked against the current records. The supplied institute logo, seal artwork, director signature, and SIL Open Font License font files are stored in `public/certificates`.
 
+## Notices
+
+Administrators can create and manage notices at `/dashboard/notices`. Published notices appear on the homepage ticker, `/notices`, and their `/notices/[slug]` detail page. Notice attachments accept PDF files up to 8 MB.
+
+The additive `Notice` table is created by the migration in `prisma/migrations/20261201120000_add_notices`. Apply committed migrations to the configured database with:
+
+```bash
+npm run db:migrate
+```
+
 ## Images
 
 Gallery images are served from `public/images` and are already included:

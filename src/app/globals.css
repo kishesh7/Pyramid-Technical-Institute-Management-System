@@ -4,6 +4,31 @@
 @theme {
   --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Lora", Georgia, serif;
+  --font-sofia: "Sofia Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+@keyframes notice-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.notice-marquee-track {
+  animation: notice-marquee 32s linear infinite;
+}
+
+.notice-marquee:hover .notice-marquee-track,
+.notice-marquee:focus-within .notice-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice-marquee-track {
+    animation: none;
+  }
 }
 
 @layer base {

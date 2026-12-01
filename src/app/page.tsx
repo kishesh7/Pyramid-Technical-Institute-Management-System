@@ -153,6 +153,7 @@ export default function HomePage() {
   
   const [activeTab, setActiveTab] = useState<TrainingTab>("upcoming");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [noticeTickerVisible, setNoticeTickerVisible] = useState(false);
   const [toast, setToast] = useState("");
   const [impactVisible, setImpactVisible] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -427,14 +428,16 @@ useEffect(() => {
       <SiteHeader
         links={siteLinks}
         menuOpen={menuOpen}
+        tickerVisible={noticeTickerVisible}
         onMenuToggle={() => setMenuOpen((open) => !open)}
         onNavigate={() => setMenuOpen(false)}
+        onTickerVisibilityChange={setNoticeTickerVisible}
       />
 
      
 <section
   id="hero"
-  className="relative isolate min-h-[780px] scroll-mt-20 overflow-hidden bg-[linear-gradient(145deg,#ffffff_0%,#f8fcff_40%,#f0f9ff_75%,#ffffff_100%)] pt-28 sm:pt-32 lg:min-h-[760px] lg:pt-32"
+  className={`relative isolate min-h-[780px] scroll-mt-20 overflow-hidden bg-[linear-gradient(145deg,#ffffff_0%,#f8fcff_40%,#f0f9ff_75%,#ffffff_100%)] ${noticeTickerVisible ? "pt-36 sm:pt-40 lg:min-h-[760px] lg:pt-36" : "pt-28 sm:pt-32 lg:min-h-[760px] lg:pt-32"}`}
 >
   {/* Original background decorations */}
   <div className="pointer-events-none absolute -right-20 -top-28 -z-10 h-136 w-136 rounded-full bg-sky-400/20 blur-3xl" />
@@ -443,7 +446,7 @@ useEffect(() => {
 
   <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle,#0ea5e9_1.5px,transparent_1.5px)] bg-size-[32px_32px] opacity-[0.035]" />
 
-  <div className="relative mx-auto grid min-h-[850px] w-full max-w-[1440px] items-start gap-12 px-5 pb-24 pt-10 sm:items-center sm:px-8 sm:pt-10 lg:min-h-[760px] lg:grid-cols-[0.95fr_1.05fr] lg:gap-8 lg:px-12 lg:pb-28 lg:pt-0">
+  <div className="relative mx-auto grid min-h-[850px] w-full max-w-[1440px] items-start gap-12 px-5 pb-12 pt-10 sm:items-center sm:px-8 sm:pt-10 lg:min-h-[760px] lg:grid-cols-[0.95fr_1.05fr] lg:gap-8 lg:px-12 lg:pb-16 lg:pt-0">
 
     {/* RIGHT IMAGE */}
     <div className="absolute inset-0 z-0 h-full w-full overflow-hidden lg:relative lg:inset-auto lg:order-2 lg:mx-auto lg:h-auto lg:max-w-2xl lg:overflow-visible">
