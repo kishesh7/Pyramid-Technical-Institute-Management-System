@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/admin-auth";
+import { checkPermission } from "@/lib/permissions";
 
 export const runtime = "nodejs";
 
@@ -48,10 +48,18 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    if (!(await requireAdmin())) {
+    const access = await checkPermission("gallery.create");
+
+    if (!access.authorized) {
       return NextResponse.json(
-        { success: false, message: "Unauthorized. Please sign in." },
-        { status: 401 },
+        {
+          success: false,
+          message:
+            access.status === 401
+              ? "Unauthorized. Please sign in."
+              : "You do not have permission to create gallery images.",
+        },
+        { status: access.status },
       );
     }
 

@@ -48,6 +48,7 @@ model User {
   email        String       @unique
   passwordHash String
   status       RecordStatus @default(ACTIVE)
+  mainAdminSlot Int?        @unique
 
   roles     UserRole[]
   auditLogs AuditLog[]

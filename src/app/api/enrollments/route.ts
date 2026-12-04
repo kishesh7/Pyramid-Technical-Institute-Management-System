@@ -1,49 +1,24 @@
+
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { checkPermission } from "@/lib/permissions";
 export const runtime = "nodejs";
-import { cookies } from "next/headers";
-import {
-  verifySession,
-  sessionCookieName,
-} from "@/lib/session";
-async function requireAdmin() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(sessionCookieName)?.value;
-
-  if (!token) return null;
-
-  const session = await verifySession(token);
-  if (!session) return null;
-
-  const user = await prisma.user.findUnique({
-    where: { id: session.userId },
-    include: {
-      roles: {
-        include: { role: true },
-      },
-    },
-  });
-
-  const isAdmin = user?.roles.some(
-    (userRole) => userRole.role.name === "ADMIN"
-  );
-
-  if (!user || user.status !== "ACTIVE" || !isAdmin) {
-    return null;
-  }
-
-  return user;
-}
 
 // GET: Retrieve enrollment applications (Admin only)
 export async function GET(request: NextRequest) {
   try {
-    const admin = await requireAdmin();
+    const access = await checkPermission("enrollments.view");
 
-    if (!admin) {
+    if (!access.authorized) {
       return NextResponse.json(
-        { success: false, message: "Unauthorized. Please sign in." },
-        { status: 401 }
+        {
+          success: false,
+          message:
+            access.status === 401
+              ? "Unauthorized. Please sign in."
+              : "You do not have permission to view enrollments.",
+        },
+        { status: access.status }
       );
     }
 

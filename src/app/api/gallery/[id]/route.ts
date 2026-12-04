@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/admin-auth";
+import { checkPermission } from "@/lib/permissions";
 
 export const runtime = "nodejs";
 
@@ -12,10 +12,18 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    if (!(await requireAdmin())) {
+    const access = await checkPermission("gallery.edit");
+
+    if (!access.authorized) {
       return NextResponse.json(
-        { success: false, message: "Unauthorized. Please sign in." },
-        { status: 401 },
+        {
+          success: false,
+          message:
+            access.status === 401
+              ? "Unauthorized. Please sign in."
+              : "You do not have permission to edit gallery images.",
+        },
+        { status: access.status },
       );
     }
 
@@ -117,10 +125,18 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    if (!(await requireAdmin())) {
+    const access = await checkPermission("gallery.delete");
+
+    if (!access.authorized) {
       return NextResponse.json(
-        { success: false, message: "Unauthorized. Please sign in." },
-        { status: 401 },
+        {
+          success: false,
+          message:
+            access.status === 401
+              ? "Unauthorized. Please sign in."
+              : "You do not have permission to delete gallery images.",
+        },
+        { status: access.status },
       );
     }
 

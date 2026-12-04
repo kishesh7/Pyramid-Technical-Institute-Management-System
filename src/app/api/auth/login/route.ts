@@ -100,7 +100,7 @@ export async function POST(request: Request) {
           select: {
             role: {
               select: {
-                name: true,
+                id: true,
               },
             },
           },
@@ -112,14 +112,11 @@ export async function POST(request: Request) {
       ? await compare(password, user.passwordHash)
       : false;
 
-    const isAdmin =
-      user?.roles.some(({ role }) => role.name === "ADMIN") ?? false;
-
     if (
       !user ||
       !passwordMatches ||
       user.status !== "ACTIVE" ||
-      !isAdmin
+      user.roles.length !== 1
     ) {
       return NextResponse.json(
         { error: "Invalid email or password." },

@@ -1,10 +1,26 @@
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { checkPermission } from "@/lib/permissions";
 
 export const runtime = "nodejs";
 
 export async function GET() {
+  const access = await checkPermission("dashboard.view");
+
+  if (!access.authorized) {
+    return NextResponse.json(
+      {
+        success: false,
+        message:
+          access.status === 401
+            ? "Unauthorized. Please sign in."
+            : "You do not have permission to check database status.",
+      },
+      { status: access.status },
+    );
+  }
+
   try {
     const result = await prisma.$queryRaw<
       { connected: bigint }[]
@@ -23,10 +39,7 @@ export async function GET() {
     return NextResponse.json(
       {
         success: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unknown database error",
+        error: "Unable to test the database connection.",
       },
       { status: 500 }
     );

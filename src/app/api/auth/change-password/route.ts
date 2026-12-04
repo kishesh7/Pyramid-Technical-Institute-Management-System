@@ -57,14 +57,10 @@ export async function POST(request: Request) {
       select: {
         passwordHash: true,
         status: true,
-        roles: {
-          select: { role: { select: { name: true } } },
-        },
       },
     });
 
-    const isAdmin = user?.roles.some(({ role }) => role.name === "ADMIN");
-    if (!user || user.status !== "ACTIVE" || !isAdmin) {
+    if (!user || user.status !== "ACTIVE") {
       return NextResponse.json(
         { error: "This account cannot change its password." },
         { status: 403 },

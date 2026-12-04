@@ -1,7 +1,7 @@
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/admin-auth";
+import { checkPermission } from "@/lib/permissions";
 
 export const runtime = "nodejs";
 
@@ -12,19 +12,25 @@ export async function GET() {
     // 1. Measure authentication
     const authStartedAt = performance.now();
 
-    const isAdmin = await requireAdmin();
+    const access = await checkPermission("dashboard.view");
 
     const authMs = performance.now() - authStartedAt;
 
-    if (!isAdmin) {
+    if (!access.authorized) {
       console.info("[dashboard-summary] Unauthorized", {
         authMs: authMs.toFixed(1),
         totalMs: (performance.now() - requestStartedAt).toFixed(1),
       });
 
       return NextResponse.json(
-        { success: false, message: "Unauthorized. Please sign in." },
-        { status: 401 },
+        {
+          success: false,
+          message:
+            access.status === 401
+              ? "Unauthorized. Please sign in."
+              : "You do not have permission to view dashboard statistics.",
+        },
+        { status: access.status },
       );
     }
 

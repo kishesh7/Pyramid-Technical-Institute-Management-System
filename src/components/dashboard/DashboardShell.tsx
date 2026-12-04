@@ -10,22 +10,113 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import pyramidLogo from "@/assets/images/pyramidlogo.jpeg";
-import { dashboardQueryKeys, fetchDashboardData } from "@/lib/dashboard-data";
 
-const navigation = [
-  { label: "Dashboard", href: "/dashboard", icon: "🏠︎" },
-  { label: "Members", href: "/dashboard/members", icon: "" },
-  { label: "Enrollments", href: "/dashboard/enrollments", icon: "" },
-  { label: "Certificates", href: "/dashboard/certificates", icon: "" },
-  { label: "Partners", href: "/dashboard/partners", icon: "" },
-  { label: "Beneficiaries", href: "/dashboard/beneficiaries", icon: "" },
-  { label: "Donors", href: "/dashboard/donors", icon: "" },
-  { label: "Programs", href: "/dashboard/programs", icon: "" },
-  { label: "Gallery", href: "/dashboard/gallery", icon: "" },
-  { label: "Notice Management", href: "/dashboard/notices", icon: "" },
-  { label: "Reports", href: "/dashboard/reports", icon: "" },
-  { label: "Change password", href: "/dashboard/settings/password", icon: "" },
+import pyramidLogo from "@/assets/images/pyramidlogo.jpeg";
+import {
+  dashboardQueryKeys,
+  fetchDashboardData,
+} from "@/lib/dashboard-data";
+
+type DashboardUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  isMainAdmin: boolean;
+};
+
+type DashboardShellProps = {
+  children: React.ReactNode;
+  user: DashboardUser;
+  permissions: string[];
+};
+
+type NavigationItem = {
+  label: string;
+  href: string;
+  icon: string;
+  permission?: string;
+  mainAdminOnly?: boolean;
+};
+
+const navigation: NavigationItem[] = [
+  {
+    label: "Dashboard",
+    href: "/dashboard",
+    icon: "🏠",
+    permission: "dashboard.view",
+  },
+  {
+    label: "Members",
+    href: "/dashboard/members",
+    icon: "",
+    permission: "members.view",
+  },
+  {
+    label: "Enrollments",
+    href: "/dashboard/enrollments",
+    icon: "",
+    permission: "enrollments.view",
+  },
+  {
+    label: "Certificates",
+    href: "/dashboard/certificates",
+    icon: "",
+    permission: "certificates.view",
+  },
+  {
+    label: "Partners",
+    href: "/dashboard/partners",
+    icon: "",
+    permission: "partners.view",
+  },
+  {
+    label: "Beneficiaries",
+    href: "/dashboard/beneficiaries",
+    icon: "",
+    permission: "beneficiaries.view",
+  },
+  {
+    label: "Donors",
+    href: "/dashboard/donors",
+    icon: "",
+    permission: "donors.view",
+  },
+  {
+    label: "Programs",
+    href: "/dashboard/programs",
+    icon: "",
+    permission: "programs.view",
+  },
+  {
+    label: "Gallery",
+    href: "/dashboard/gallery",
+    icon: "",
+    permission: "gallery.view",
+  },
+  {
+    label: "Notice Management",
+    href: "/dashboard/notices",
+    icon: "",
+    permission: "notices.view",
+  },
+  {
+    label: "Reports",
+    href: "/dashboard/reports",
+    icon: "",
+    permission: "reports.view",
+  },
+  {
+    label: "Change password",
+    href: "/dashboard/settings/password",
+    icon: "",
+  },
+  {
+    label: "Users & Roles",
+    href: "/dashboard/accounts",
+    icon: "",
+    mainAdminOnly: true,
+  },
 ];
 
 type EnrollmentNotifications = {
@@ -36,7 +127,9 @@ type EnrollmentNotifications = {
 
 export default function DashboardShell({
   children,
-}: Readonly<{ children: React.ReactNode }>) {
+  user,
+  permissions,
+}: DashboardShellProps) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -53,19 +146,38 @@ export default function DashboardShell({
 
   return (
     <QueryClientProvider client={queryClient}>
-      <DashboardShellContent>{children}</DashboardShellContent>
+      <DashboardShellContent
+        user={user}
+        permissions={permissions}
+      >
+        {children}
+      </DashboardShellContent>
     </QueryClientProvider>
   );
 }
 
 function DashboardShellContent({
   children,
-}: Readonly<{ children: React.ReactNode }>) {
+  user,
+  permissions,
+}: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  const hasPermission = (permission?: string) => {
+    if (!permission) return true;
+
+    return permissions.includes(permission);
+  };
+
+  const visibleNavigation = navigation.filter((item) =>
+    (!item.mainAdminOnly || user.isMainAdmin) &&
+    hasPermission(item.permission),
+  );
+
   const notificationsQuery = useQuery({
     queryKey: dashboardQueryKeys.notifications,
     queryFn: () =>
@@ -75,7 +187,9 @@ function DashboardShellContent({
     staleTime: 10_000,
     refetchInterval: 15_000,
     refetchIntervalInBackground: false,
+    enabled: hasPermission("enrollments.view"),
   });
+
   const pendingEnrollments = Number(
     notificationsQuery.data?.summary.pending ?? 0,
   );
@@ -93,13 +207,19 @@ function DashboardShellContent({
     setLoggingOut(true);
 
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      await fetch("/api/auth/logout", {
+        method: "POST",
+      });
+
       router.replace("/login");
       router.refresh();
     } finally {
       setLoggingOut(false);
     }
   }
+
+  const userInitial =
+    user.name.trim().charAt(0).toUpperCase() || "U";
 
   return (
     <div className="min-h-screen bg-[linear-gradient(135deg,#f8fbff_0%,#eef7ff_52%,#f8fbff_100%)]">
@@ -113,8 +233,8 @@ function DashboardShellContent({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col  bg-linear-to-b from-[#3DA1D6] to-[#2ba4e6] text-white shadow-[12px_0_40px_rgba(61,161,214,0.16)]transition-transform lg:translate-x-0 ${
-    menuOpen ? "translate-x-0" : "-translate-x-full"
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-linear-to-b from-[#3DA1D6] to-[#2ba4e6] text-white shadow-[12px_0_40px_rgba(61,161,214,0.16)] transition-transform lg:translate-x-0 ${
+          menuOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <div className="flex h-20 items-center justify-center border-b border-slate-200 bg-[#f5f5f5] px-4">
@@ -127,9 +247,10 @@ function DashboardShellContent({
         </div>
 
         <nav
-          className="flex-1 space-y-1 px-3 py-5"
-          aria-label="Dashboard navigation">
-          {navigation.map((item) => {
+          className="flex-1 space-y-1 overflow-y-auto px-3 py-5"
+          aria-label="Dashboard navigation"
+        >
+          {visibleNavigation.map((item) => {
             const active =
               item.href === "/dashboard"
                 ? pathname === item.href
@@ -202,20 +323,23 @@ function DashboardShellContent({
                 Dashboard of Pyramid Technical Institute
               </p>
             </div>
-
-
           </div>
 
           <div className="flex items-center gap-3">
             <div className="hidden text-right sm:block">
               <p className="text-sm font-semibold text-slate-800">
-                Administrator
+                {user.name}
               </p>
-              <p className="text-xs text-slate-500">Admin account</p>
+              <p className="text-xs text-slate-500">
+                {user.role}
+              </p>
             </div>
 
-            <div className="flex h-11 w-11 items-center justify-center rounded-full border-4 border-white bg-[linear-gradient(135deg,#e0f2fe,#7dd3fc)] font-bold text-sky-800 shadow-[0_8px_20px_rgba(14,165,233,0.20)]">
-              A
+            <div
+              title={`${user.name} (${user.email})`}
+              className="flex h-11 w-11 items-center justify-center rounded-full border-4 border-white bg-[linear-gradient(135deg,#e0f2fe,#7dd3fc)] font-bold text-sky-800 shadow-[0_8px_20px_rgba(14,165,233,0.20)]"
+            >
+              {userInitial}
             </div>
           </div>
         </header>

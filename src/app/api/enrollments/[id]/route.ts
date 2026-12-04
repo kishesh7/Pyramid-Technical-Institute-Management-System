@@ -1,57 +1,38 @@
+
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import {
-  verifySession,
-  sessionCookieName,
-} from "@/lib/session";
+import { checkPermission } from "@/lib/permissions";
+
 
 export const runtime = "nodejs";
 
-async function requireAdmin() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(sessionCookieName)?.value;
+type RouteContext = {
+  params: Promise<{ id: string }>;
+};
 
-  if (!token) return null;
-
-  const session = await verifySession(token);
-  if (!session) return null;
-
-  const user = await prisma.user.findUnique({
-    where: { id: session.userId },
-    include: {
-      roles: {
-        include: { role: true },
-      },
-    },
-  });
-
-  const isAdmin = user?.roles.some(
-    (userRole) => userRole.role.name === "ADMIN"
-  );
-
-  if (!user || user.status !== "ACTIVE" || !isAdmin) {
-    return null;
-  }
-
-  return user;
-}
-
+// GET: Retrieve enrollment application details
 export async function GET(
   _request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: RouteContext
 ) {
   try {
-    const admin = await requireAdmin();
+    const access = await checkPermission("enrollments.view");
 
-    if (!admin) {
+    if (!access.authorized) {
       return NextResponse.json(
-        { success: false, message: "Unauthorized. Please sign in." },
-        { status: 401 }
+        {
+          success: false,
+          message:
+            access.status === 401
+              ? "Unauthorized. Please sign in."
+              : "You do not have permission to view enrollments.",
+        },
+        { status: access.status }
       );
     }
 
     const { id } = await params;
+
     const application = await prisma.enrollmentApplication.findUnique({
       where: { id },
       select: {
@@ -72,7 +53,10 @@ export async function GET(
     console.error("GET enrollment document error:", error);
 
     return NextResponse.json(
-      { success: false, message: "Unable to retrieve the uploaded document." },
+      {
+        success: false,
+        message: "Unable to retrieve the uploaded document.",
+      },
       { status: 500 }
     );
   }
@@ -81,15 +65,21 @@ export async function GET(
 // PATCH: Update enrollment status and admin notes
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: RouteContext
 ) {
   try {
-    const admin = await requireAdmin();
+    const access = await checkPermission("enrollments.edit");
 
-    if (!admin) {
+    if (!access.authorized) {
       return NextResponse.json(
-        { success: false, message: "Unauthorized. Please sign in." },
-        { status: 401 }
+        {
+          success: false,
+          message:
+            access.status === 401
+              ? "Unauthorized. Please sign in."
+              : "You do not have permission to update enrollments.",
+        },
+        { status: access.status }
       );
     }
 
@@ -105,13 +95,13 @@ export async function PATCH(
 
     const data = body as Record<string, unknown>;
 
-  const validStatuses = [
-  "PENDING",
-  "CONTACTED",
-  "APPROVED",
-  "REJECTED",
-  "COMPLETED",
-];
+    const validStatuses = [
+      "PENDING",
+      "CONTACTED",
+      "APPROVED",
+      "REJECTED",
+      "COMPLETED",
+    ];
 
     const hasStatus = Object.prototype.hasOwnProperty.call(data, "status");
     const hasNotes = Object.prototype.hasOwnProperty.call(data, "adminNotes");
@@ -170,33 +160,33 @@ export async function PATCH(
       );
     }
 
-   const status = hasStatus
-  ? data.status as
-      | "PENDING"
-      | "CONTACTED"
-      | "APPROVED"
-      | "REJECTED"
-      | "COMPLETED"
-  : undefined;
+    const status = hasStatus
+      ? (data.status as
+          | "PENDING"
+          | "CONTACTED"
+          | "APPROVED"
+          | "REJECTED"
+          | "COMPLETED")
+      : undefined;
 
     const application = await prisma.enrollmentApplication.update({
       where: { id },
-   data: {
-  ...(status !== undefined
-    ? {
-        status,
-        reviewedAt:
-          status === "APPROVED" || status === "REJECTED"
-            ? new Date()
-            : null,
-        completedAt:
-          status === "COMPLETED"
-            ? new Date()
-            : null,
-      }
-    : {}),
-  ...(hasNotes ? { adminNotes } : {}),
-},
+      data: {
+        ...(status !== undefined
+          ? {
+              status,
+              reviewedAt:
+                status === "APPROVED" || status === "REJECTED"
+                  ? new Date()
+                  : null,
+              completedAt:
+                status === "COMPLETED"
+                  ? new Date()
+                  : null,
+            }
+          : {}),
+        ...(hasNotes ? { adminNotes } : {}),
+      },
       select: {
         id: true,
         fullName: true,
@@ -237,21 +227,29 @@ export async function PATCH(
   }
 }
 
+// DELETE: Permanently delete an enrollment application
 export async function DELETE(
   _request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: RouteContext
 ) {
   try {
-    const admin = await requireAdmin();
+    const access = await checkPermission("enrollments.delete");
 
-    if (!admin) {
+    if (!access.authorized) {
       return NextResponse.json(
-        { success: false, message: "Unauthorized. Please sign in." },
-        { status: 401 }
+        {
+          success: false,
+          message:
+            access.status === 401
+              ? "Unauthorized. Please sign in."
+              : "You do not have permission to delete enrollments.",
+        },
+        { status: access.status }
       );
     }
 
     const { id } = await params;
+
     const existing = await prisma.enrollmentApplication.findUnique({
       where: { id },
       select: { id: true },
@@ -264,7 +262,9 @@ export async function DELETE(
       );
     }
 
-    await prisma.enrollmentApplication.delete({ where: { id } });
+    await prisma.enrollmentApplication.delete({
+      where: { id },
+    });
 
     return NextResponse.json({
       success: true,

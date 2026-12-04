@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/admin-auth";
+import { checkPermission } from "@/lib/permissions";
 import { parseNoticeForm } from "@/lib/notices";
 
 export const runtime = "nodejs";
@@ -10,8 +10,18 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    if (!(await requireAdmin())) {
-      return NextResponse.json({ success: false, message: "Unauthorized. Please sign in." }, { status: 401 });
+    const access = await checkPermission("notices.edit");
+    if (!access.authorized) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            access.status === 401
+              ? "Unauthorized. Please sign in."
+              : "You do not have permission to edit notices.",
+        },
+        { status: access.status },
+      );
     }
     const { id } = await params;
     const existing = await prisma.notice.findUnique({ where: { id } });
@@ -48,8 +58,18 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    if (!(await requireAdmin())) {
-      return NextResponse.json({ success: false, message: "Unauthorized. Please sign in." }, { status: 401 });
+    const access = await checkPermission("notices.delete");
+    if (!access.authorized) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            access.status === 401
+              ? "Unauthorized. Please sign in."
+              : "You do not have permission to delete notices.",
+        },
+        { status: access.status },
+      );
     }
     const { id } = await params;
     const existing = await prisma.notice.findUnique({ where: { id }, select: { id: true } });

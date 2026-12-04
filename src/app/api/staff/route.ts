@@ -1,46 +1,25 @@
 
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import {
-  verifySession,
-  sessionCookieName,
-} from "@/lib/session";
+import { checkPermission } from "@/lib/permissions";
 
 export const runtime = "nodejs";
-
-async function requireAdmin() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(sessionCookieName)?.value;
-
-  if (!token) return false;
-
-  const session = await verifySession(token);
-  if (!session) return false;
-
-  const user = await prisma.user.findUnique({
-    where: { id: session.userId },
-    include: {
-      roles: {
-        include: { role: true },
-      },
-    },
-  });
-
-  return Boolean(
-    user &&
-    user.status === "ACTIVE" &&
-    user.roles.some((item) => item.role.name === "ADMIN")
-  );
-}
 
 // GET: List and search staff
 export async function GET(request: NextRequest) {
   try {
-    if (!(await requireAdmin())) {
+    const access = await checkPermission("staff.view");
+
+    if (!access.authorized) {
       return NextResponse.json(
-        { success: false, message: "Unauthorized" },
-        { status: 401 }
+        {
+          success: false,
+          message:
+            access.status === 401
+              ? "Unauthorized. Please sign in."
+              : "You do not have permission to view staff.",
+        },
+        { status: access.status }
       );
     }
 
@@ -115,10 +94,18 @@ export async function GET(request: NextRequest) {
 // POST: Assign an existing member as staff
 export async function POST(request: NextRequest) {
   try {
-    if (!(await requireAdmin())) {
+    const access = await checkPermission("staff.create");
+
+    if (!access.authorized) {
       return NextResponse.json(
-        { success: false, message: "Unauthorized" },
-        { status: 401 }
+        {
+          success: false,
+          message:
+            access.status === 401
+              ? "Unauthorized. Please sign in."
+              : "You do not have permission to assign staff.",
+        },
+        { status: access.status }
       );
     }
 

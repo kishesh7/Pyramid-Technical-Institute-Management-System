@@ -1,8 +1,5 @@
 import "server-only";
 
-import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/admin-auth";
-
 export const programTrainingStatuses = [
   "UPCOMING",
   "ONGOING",
@@ -111,5 +108,3 @@ export function parseProgramInput(body: unknown): ProgramInputResult {
     },
   };
 }
-
-export const requireProgramAdmin = requireAdmin;

@@ -1,52 +1,24 @@
 
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import {
-  verifySession,
-  sessionCookieName,
-} from "@/lib/session";
+import { checkPermission } from "@/lib/permissions";
 
 export const runtime = "nodejs";
-
-async function requireAdmin() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(sessionCookieName)?.value;
-
-  if (!token) return null;
-
-  const session = await verifySession(token);
-  if (!session) return null;
-
-  const user = await prisma.user.findUnique({
-    where: { id: session.userId },
-    include: {
-      roles: {
-        include: { role: true },
-      },
-    },
-  });
-
-  const isAdmin = user?.roles.some(
-    (userRole) => userRole.role.name === "ADMIN"
-  );
-
-  if (!user || user.status !== "ACTIVE" || !isAdmin) {
-    return null;
-  }
-
-  return user;
-}
 
 // GET: Retrieve members
 export async function GET(request: NextRequest) {
   try {
-    const admin = await requireAdmin();
+    const access = await checkPermission("members.view");
 
-    if (!admin) {
+    if (!access.authorized) {
       return NextResponse.json(
-        { message: "Unauthorized. Please sign in." },
-        { status: 401 }
+        {
+          message:
+            access.status === 401
+              ? "Unauthorized. Please sign in."
+              : "You do not have permission to view members.",
+        },
+        { status: access.status }
       );
     }
 
@@ -114,12 +86,17 @@ export async function GET(request: NextRequest) {
 // POST: Create a member
 export async function POST(request: NextRequest) {
   try {
-    const admin = await requireAdmin();
+    const access = await checkPermission("members.create");
 
-    if (!admin) {
+    if (!access.authorized) {
       return NextResponse.json(
-        { message: "Unauthorized. Please sign in." },
-        { status: 401 }
+        {
+          message:
+            access.status === 401
+              ? "Unauthorized. Please sign in."
+              : "You do not have permission to create members.",
+        },
+        { status: access.status }
       );
     }
 

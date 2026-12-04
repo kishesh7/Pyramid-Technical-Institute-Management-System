@@ -1,4 +1,3 @@
-import type { Prisma } from "../src/generated/prisma/client";
 import "dotenv/config";
 import { randomBytes } from "node:crypto";
 import { createInterface } from "node:readline/promises";
@@ -40,27 +39,26 @@ async function main() {
       },
     });
 
- const user = await prisma.$transaction(
-  async (tx: Prisma.TransactionClient) => {
-    const newUser = await tx.user.create({
-      data: {
-        name,
-        email,
-        passwordHash,
-        status: "ACTIVE",
-      },
-    });
+    const user = await prisma.$transaction(async (transaction) => {
+      const newUser = await transaction.user.create({
+        data: {
+          name,
+          email,
+          passwordHash,
+          status: "ACTIVE",
+        },
+        select: { id: true, email: true },
+      });
 
-    await tx.userRole.create({
-      data: {
-        userId: newUser.id,
-        roleId: adminRole.id,
-      },
-    });
+      await transaction.userRole.create({
+        data: {
+          userId: newUser.id,
+          roleId: adminRole.id,
+        },
+      });
 
-    return newUser;
-  }
-);
+      return newUser;
+    });
     console.log("\nAdmin account created successfully!");
     console.log("Email:", user.email);
     console.log("Temporary password:", temporaryPassword);

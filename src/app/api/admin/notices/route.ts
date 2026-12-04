@@ -1,14 +1,24 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/admin-auth";
+import { checkPermission } from "@/lib/permissions";
 import { parseNoticeForm } from "@/lib/notices";
 
 export const runtime = "nodejs";
 
 export async function GET() {
   try {
-    if (!(await requireAdmin())) {
-      return NextResponse.json({ success: false, message: "Unauthorized. Please sign in." }, { status: 401 });
+    const access = await checkPermission("notices.view");
+    if (!access.authorized) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            access.status === 401
+              ? "Unauthorized. Please sign in."
+              : "You do not have permission to view notices.",
+        },
+        { status: access.status },
+      );
     }
     const notices = await prisma.notice.findMany({
       select: {
@@ -33,8 +43,18 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    if (!(await requireAdmin())) {
-      return NextResponse.json({ success: false, message: "Unauthorized. Please sign in." }, { status: 401 });
+    const access = await checkPermission("notices.create");
+    if (!access.authorized) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            access.status === 401
+              ? "Unauthorized. Please sign in."
+              : "You do not have permission to create notices.",
+        },
+        { status: access.status },
+      );
     }
     let form: FormData;
     try {

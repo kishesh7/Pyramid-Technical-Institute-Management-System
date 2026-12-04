@@ -1,9 +1,9 @@
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { checkPermission } from "@/lib/permissions";
 import {
   parseProgramInput,
-  requireProgramAdmin,
 } from "@/lib/program-admin";
 
 export const runtime = "nodejs";
@@ -67,10 +67,18 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    if (!(await requireProgramAdmin())) {
+    const access = await checkPermission("programs.create");
+
+    if (!access.authorized) {
       return NextResponse.json(
-        { success: false, message: "Unauthorized. Please sign in." },
-        { status: 401 },
+        {
+          success: false,
+          message:
+            access.status === 401
+              ? "Unauthorized. Please sign in."
+              : "You do not have permission to create programs.",
+        },
+        { status: access.status },
       );
     }
 

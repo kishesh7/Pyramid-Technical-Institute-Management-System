@@ -26,7 +26,7 @@ export async function createSession(userId: string) {
     throw new Error("A valid user ID is required.");
   }
 
-  return new SignJWT({ role: "ADMIN" })
+  return new SignJWT({})
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setIssuer(SESSION_ISSUER)
     .setAudience(SESSION_AUDIENCE)
@@ -44,17 +44,12 @@ export async function verifySession(token: string) {
       audience: SESSION_AUDIENCE,
     });
 
-    if (
-      !payload.sub ||
-      payload.role !== "ADMIN" ||
-      typeof payload.sub !== "string"
-    ) {
+    if (typeof payload.sub !== "string" || !payload.sub) {
       return null;
     }
 
     return {
       userId: payload.sub,
-      role: "ADMIN" as const,
     };
   } catch {
     return null;
