@@ -1,41 +1,91 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
+import type { Ref } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { globalNavigationProgressStartEvent } from "@/lib/navigation-progress";
 
-export default function GlobalTopProgressBar() {
-  const progressRef = useRef<HTMLDivElement>(null);
+const spokeColors = [
+  "#111111",
+  "#171717",
+  "#202020",
+  "#292929",
+  "#353535",
+  "#414141",
+  "#4d4d4d",
+  "#5b5b5b",
+  "#696969",
+  "#777777",
+  "#858585",
+  "#929292",
+  "#a0a0a0",
+  "#adadad",
+  "#bababa",
+  "#c6c6c6",
+];
+
+export function GlobalTopSpinnerVisual({
+  state,
+  spinnerRef,
+}: {
+  state: "loading" | "finishing" | "hidden";
+  spinnerRef?: Ref<HTMLDivElement>;
+}) {
+  return (
+    <div
+      ref={spinnerRef}
+      className="global-navigation-spinner"
+      data-state={state}
+      aria-hidden="true"
+    >
+      <span className="global-navigation-spinner__wheel">
+        {spokeColors.map((color, index) => (
+          <span
+            key={index}
+            className="global-navigation-spinner__spoke"
+            style={{
+              backgroundColor: color,
+              transform: `rotate(${index * 22.5}deg)`,
+            }}
+          />
+        ))}
+      </span>
+    </div>
+  );
+}
+
+export default function GlobalTopSpinner() {
+  const spinnerRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<number | null>(null);
   const pathname = usePathname();
   const search = useSearchParams().toString();
 
   const complete = useCallback(() => {
-    const progress = progressRef.current;
-    if (!progress || progress.dataset.state === "hidden") return;
+    const spinner = spinnerRef.current;
+    if (!spinner || spinner.dataset.state === "hidden") return;
 
-    progress.dataset.state = "finishing";
+    spinner.dataset.state = "finishing";
     if (timeoutRef.current !== null) {
       window.clearTimeout(timeoutRef.current);
     }
 
     timeoutRef.current = window.setTimeout(() => {
-      if (progressRef.current) {
-        progressRef.current.dataset.state = "hidden";
+      if (spinnerRef.current) {
+        spinnerRef.current.dataset.state = "hidden";
       }
       timeoutRef.current = null;
     }, 260);
   }, []);
 
   const start = useCallback(() => {
-    const progress = progressRef.current;
-    if (!progress) return;
+    const spinner = spinnerRef.current;
+    if (!spinner) return;
 
     if (timeoutRef.current !== null) {
       window.clearTimeout(timeoutRef.current);
     }
 
-    progress.dataset.state = "loading";
+    spinner.dataset.state = "loading";
     timeoutRef.current = window.setTimeout(complete, 30_000);
   }, [complete]);
 
@@ -118,14 +168,5 @@ export default function GlobalTopProgressBar() {
     complete();
   }, [complete, pathname, search]);
 
-  return (
-    <div
-      ref={progressRef}
-      className="global-navigation-progress"
-      data-state="loading"
-      aria-hidden="true"
-    >
-      <span className="global-navigation-progress__bar" />
-    </div>
-  );
+  return <GlobalTopSpinnerVisual state="loading" spinnerRef={spinnerRef} />;
 }
