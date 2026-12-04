@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import GlobalTopProgressBar from "@/components/GlobalTopProgressBar";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -17,7 +19,22 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           rel="stylesheet"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        <Suspense
+          fallback={
+            <div
+              className="global-navigation-progress"
+              data-state="loading"
+              aria-hidden="true"
+            >
+              <span className="global-navigation-progress__bar" />
+            </div>
+          }
+        >
+          <GlobalTopProgressBar />
+        </Suspense>
+        {children}
+      </body>
     </html>
   );
 }

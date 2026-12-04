@@ -4,6 +4,19 @@ import { mainAdminApiDeniedResponse } from "@/lib/main-admin-api";
 
 export const runtime = "nodejs";
 
+async function measureQuery<T>(
+  query: () => Promise<T>,
+  onComplete: (durationMs: number) => void,
+): Promise<T> {
+  const startedAt = performance.now();
+
+  try {
+    return await query();
+  } finally {
+    onComplete(performance.now() - startedAt);
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -44,44 +57,100 @@ async function findPermissionsByCodes(codes: string[]) {
 }
 
 export async function GET() {
-  const denied = await mainAdminApiDeniedResponse();
-  if (denied) return denied;
+  const requestStartedAt = performance.now();
+  let authMs = 0;
+  let authDatabaseMs = 0;
+  let rolesQueryMs = 0;
+  let permissionsQueryMs = 0;
+  let databaseWallMs = 0;
+
+  const logPerformance = (status: number) => {
+    console.info("[admin-roles] Performance", {
+      status,
+      authMs,
+      authDatabaseMs,
+      rolesQueryMs,
+      permissionsQueryMs,
+      databaseWallMs,
+      totalMs: performance.now() - requestStartedAt,
+    });
+  };
 
   try {
-    const [roles, permissions] = await Promise.all([
-      prisma.role.findMany({
-        select: {
-          id: true,
-          name: true,
-          description: true,
-          users: { select: { userId: true } },
-          permissions: {
-            select: {
-              permission: {
-                select: { id: true, name: true, code: true, description: true },
-              },
-            },
-          },
-        },
-        orderBy: { name: "asc" },
-      }),
-      prisma.permission.findMany({
-        select: { id: true, name: true, code: true, description: true },
-        orderBy: { code: "asc" },
-      }),
-    ]);
+    const authStartedAt = performance.now();
+    const denied = await mainAdminApiDeniedResponse((durationMs) => {
+      authDatabaseMs = durationMs;
+    });
+    authMs = performance.now() - authStartedAt;
 
-    return NextResponse.json({
+    if (denied) {
+      logPerformance(denied.status);
+      return denied;
+    }
+
+    const databaseStartedAt = performance.now();
+    let roles;
+    let permissions;
+
+    try {
+      [roles, permissions] = await Promise.all([
+        measureQuery(
+          () =>
+            prisma.role.findMany({
+              select: {
+                id: true,
+                name: true,
+                description: true,
+                _count: { select: { users: true } },
+                permissions: {
+                  select: {
+                    permission: {
+                      select: {
+                        id: true,
+                        name: true,
+                        code: true,
+                        description: true,
+                      },
+                    },
+                  },
+                },
+              },
+              orderBy: { name: "asc" },
+            }),
+          (durationMs) => {
+            rolesQueryMs = durationMs;
+          },
+        ),
+        measureQuery(
+          () =>
+            prisma.permission.findMany({
+              select: { id: true, name: true, code: true, description: true },
+              orderBy: { code: "asc" },
+            }),
+          (durationMs) => {
+            permissionsQueryMs = durationMs;
+          },
+        ),
+      ]);
+    } finally {
+      databaseWallMs = performance.now() - databaseStartedAt;
+    }
+
+    const response = NextResponse.json({
       success: true,
-      roles: roles.map(({ users, permissions: assignedPermissions, ...role }) => ({
+      roles: roles.map(({ _count, permissions: assignedPermissions, ...role }) => ({
         ...role,
         protected: role.name.toUpperCase() === "ADMIN",
-        assignedUserCount: users.length,
+        assignedUserCount: _count.users,
         permissions: assignedPermissions.map(({ permission }) => permission),
       })),
       permissions,
     });
+
+    logPerformance(200);
+    return response;
   } catch (error) {
+    logPerformance(500);
     console.error("GET admin roles error:", error);
     return NextResponse.json(
       { success: false, message: "Unable to load roles and permissions." },

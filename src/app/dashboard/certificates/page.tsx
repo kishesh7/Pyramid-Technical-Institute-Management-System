@@ -4,6 +4,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
+import { startGlobalNavigationProgress } from "@/lib/navigation-progress";
 
 type EligibleApplication = {
   id: string;
@@ -273,11 +274,14 @@ export default function CertificatesPage() {
             role="tab"
             aria-selected={activeTab === tab}
             aria-controls={`${tab}-certificates-panel`}
-            onClick={() =>
+            onClick={() => {
+              if (activeTab !== tab) {
+                startGlobalNavigationProgress();
+              }
               router.push(`/dashboard/certificates?tab=${tab}`, {
                 scroll: false,
-              })
-            }
+              });
+            }}
             className={`border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${
               activeTab === tab
                 ? "border-sky-700 text-sky-800"

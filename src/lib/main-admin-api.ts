@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
-import { checkMainAdmin } from "@/lib/permissions";
+import { checkMainAdminApi } from "@/lib/permissions";
 
-export async function mainAdminApiDeniedResponse() {
-  const access = await checkMainAdmin();
+export async function mainAdminApiDeniedResponse(
+  onDatabaseQuery?: (durationMs: number) => void,
+) {
+  const access = await checkMainAdminApi(onDatabaseQuery);
 
   if (access.authorized) return null;
 
