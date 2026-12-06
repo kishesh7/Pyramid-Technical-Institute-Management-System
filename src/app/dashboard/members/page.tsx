@@ -27,7 +27,7 @@ export default async function DashboardMembersPage() {
 
           <p className="mt-2 text-sm text-slate-500">
             You do not have permission to access the Members module.
-            Please contact your administrator.
+            Please contact your administrators.
           </p>
         </div>
       </div>
