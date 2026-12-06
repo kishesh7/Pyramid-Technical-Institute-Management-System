@@ -2,12 +2,12 @@
 import { redirect } from "next/navigation";
 
 import MembersPage from "@/components/dashboard/members/page";
-import { checkPermission } from "@/lib/permissions";
+import { checkPermissionCached } from "@/lib/permissions";
 
 export const runtime = "nodejs";
 
 export default async function DashboardMembersPage() {
-  const access = await checkPermission("members.view");
+  const access = await checkPermissionCached("members.view");
 
   // User is not logged in or session is invalid
   if (access.status === 401) {

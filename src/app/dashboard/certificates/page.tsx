@@ -4,7 +4,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { startGlobalNavigationProgress } from "@/lib/navigation-progress";
+import { startTabNavigationIndicator } from "@/lib/tab-navigation";
 
 type EligibleApplication = {
   id: string;
@@ -276,7 +276,7 @@ export default function CertificatesPage() {
             aria-controls={`${tab}-certificates-panel`}
             onClick={() => {
               if (activeTab !== tab) {
-                startGlobalNavigationProgress();
+                startTabNavigationIndicator();
               }
               router.push(`/dashboard/certificates?tab=${tab}`, {
                 scroll: false,

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { checkPermission } from "@/lib/permissions";
+import { checkPermissionCached } from "@/lib/permissions";
 
 export default async function PermissionGuard({
   children,
@@ -10,7 +10,7 @@ export default async function PermissionGuard({
   permissionCode: string;
   moduleName: string;
 }>) {
-  const access = await checkPermission(permissionCode);
+  const access = await checkPermissionCached(permissionCode);
 
   if (access.status === 401) {
     redirect("/login");

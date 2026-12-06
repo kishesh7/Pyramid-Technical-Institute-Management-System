@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { startGlobalNavigationProgress } from "@/lib/navigation-progress";
+import { startTabNavigationIndicator } from "@/lib/tab-navigation";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -36,7 +36,7 @@ export default function LoginPage() {
         return;
       }
 
-      startGlobalNavigationProgress();
+      startTabNavigationIndicator();
       router.replace(data.redirectTo || "/dashboard");
     } catch {
       setMessage("Unable to connect to the server. Please try again.");

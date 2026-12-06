@@ -1,16 +1,73 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { checkPermission } from "@/lib/permissions";
+import { checkPermission, type PermissionCheckTiming } from "@/lib/permissions";
 export const runtime = "nodejs";
+
+type PerformanceMetrics = Record<string, number>;
+
+async function measure<T>(
+  metrics: PerformanceMetrics,
+  name: string,
+  operation: () => Promise<T>,
+): Promise<T> {
+  const startedAt = performance.now();
+
+  try {
+    return await operation();
+  } finally {
+    metrics[name] = performance.now() - startedAt;
+  }
+}
 
 // GET: Retrieve enrollment applications (Admin only)
 export async function GET(request: NextRequest) {
+  const requestStartedAt = performance.now();
+  const metrics: PerformanceMetrics = {};
+
+  const respond = (
+    body: unknown,
+    status = 200,
+  ): NextResponse => {
+    const response = NextResponse.json(body, { status });
+    const totalMs = performance.now() - requestStartedAt;
+    const measured = { ...metrics, total: totalMs };
+
+    response.headers.set(
+      "Server-Timing",
+      Object.entries(measured)
+        .map(([name, durationMs]) => `${name};dur=${durationMs.toFixed(2)}`)
+        .join(", "),
+    );
+    console.info("[enrollments] Performance", {
+      event: "api.performance",
+      route: "GET /api/enrollments",
+      status,
+      ...measured,
+    });
+
+    return response;
+  };
+
   try {
-    const access = await checkPermission("enrollments.view");
+    const permissionTiming: PermissionCheckTiming = {
+      onSessionVerification: (durationMs) => {
+        metrics.session = durationMs;
+      },
+      onAuthentication: (durationMs) => {
+        metrics.authentication = durationMs;
+      },
+      onDatabaseQuery: (durationMs) => {
+        metrics.authenticationQuery = durationMs;
+      },
+      onPermissionVerification: (durationMs) => {
+        metrics.permission = durationMs;
+      },
+    };
+    const access = await checkPermission("enrollments.view", permissionTiming);
 
     if (!access.authorized) {
-      return NextResponse.json(
+      return respond(
         {
           success: false,
           message:
@@ -18,7 +75,7 @@ export async function GET(request: NextRequest) {
               ? "Unauthorized. Please sign in."
               : "You do not have permission to view enrollments.",
         },
-        { status: access.status }
+        access.status,
       );
     }
 
@@ -45,9 +102,9 @@ export async function GET(request: NextRequest) {
 ];
 
     if (!validStatuses.includes(status)) {
-      return NextResponse.json(
+      return respond(
         { success: false, message: "Invalid enrollment status." },
-        { status: 400 }
+        400,
       );
     }
 
@@ -74,76 +131,101 @@ export async function GET(request: NextRequest) {
     };
 
     if (searchParams.get("view") === "dashboard") {
-      const [applications, pending] = await Promise.all([
-        prisma.enrollmentApplication.findMany({
-          where,
-          select: {
-            id: true,
-            fullName: true,
-            phone: true,
-            email: true,
-            status: true,
-            createdAt: true,
-            program: {
+      const databaseStartedAt = performance.now();
+      let applications;
+      let pending;
+
+      try {
+        [applications, pending] = await Promise.all([
+          measure(metrics, "data", () =>
+            prisma.enrollmentApplication.findMany({
+              where,
               select: {
                 id: true,
-                name: true,
+                fullName: true,
+                phone: true,
+                email: true,
+                status: true,
+                createdAt: true,
+                program: {
+                  select: {
+                    id: true,
+                    name: true,
+                  },
+                },
               },
-            },
-          },
-          orderBy: { createdAt: "desc" },
-          take: 5,
-        }),
-        prisma.enrollmentApplication.count({
-          where: { status: "PENDING" },
-        }),
-      ]);
+              orderBy: { createdAt: "desc" },
+              take: 5,
+            }),
+          ),
+          measure(metrics, "summaryCount", () =>
+            prisma.enrollmentApplication.count({
+              where: { status: "PENDING" },
+            }),
+          ),
+        ]);
+      } finally {
+        metrics.database = performance.now() - databaseStartedAt;
+      }
 
-      return NextResponse.json({
+      return respond({
         success: true,
         applications,
         summary: { pending },
       });
     }
 
-    const [applications, total, counts] = await Promise.all([
-      prisma.enrollmentApplication.findMany({
-        where,
-        select: {
-          id: true,
-          fullName: true,
-          age: true,
-          phone: true,
-          email: true,
-          programId: true,
-          educationLevel: true,
-          gender: true,
-          address: true,
-          motivation: true,
-          status: true,
-          adminNotes: true,
-          reviewedAt: true,
-          createdAt: true,
-          updatedAt: true,
-          program: {
+    const databaseStartedAt = performance.now();
+    let applications;
+    let total;
+    let counts;
+
+    try {
+      [applications, total, counts] = await Promise.all([
+        measure(metrics, "data", () =>
+          prisma.enrollmentApplication.findMany({
+            where,
             select: {
               id: true,
-              name: true,
+              fullName: true,
+              age: true,
+              phone: true,
+              email: true,
+              programId: true,
+              educationLevel: true,
+              gender: true,
+              address: true,
+              motivation: true,
+              status: true,
+              adminNotes: true,
+              reviewedAt: true,
+              createdAt: true,
+              updatedAt: true,
+              program: {
+                select: {
+                  id: true,
+                  name: true,
+                },
+              },
             },
-          },
-        },
-        orderBy: { createdAt: "desc" },
-        skip,
-        take: limit,
-      }),
-
-      prisma.enrollmentApplication.count({ where }),
-
-      prisma.enrollmentApplication.groupBy({
-        by: ["status"],
-        _count: { _all: true },
-      }),
-    ]);
+            orderBy: { createdAt: "desc" },
+            skip,
+            take: limit,
+          }),
+        ),
+        measure(metrics, "count", () =>
+          prisma.enrollmentApplication.count({ where }),
+        ),
+        measure(metrics, "summaryCount", () =>
+          prisma.enrollmentApplication.groupBy({
+            by: ["status"],
+            _count: { _all: true },
+          }),
+        ),
+      ]);
+    } finally {
+      metrics.database = performance.now() - databaseStartedAt;
+    }
 
     const summary = {
       total: counts.reduce((sum, item) => sum + item._count._all, 0),
@@ -154,7 +236,7 @@ export async function GET(request: NextRequest) {
       completed: counts.find((item) => item.status === "COMPLETED")?._count._all ?? 0,
     };
 
-    return NextResponse.json({
+    return respond({
       success: true,
       applications,
       summary,
@@ -168,9 +250,9 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error("GET enrollments error:", error);
 
-    return NextResponse.json(
+    return respond(
       { success: false, message: "Unable to retrieve applications." },
-      { status: 500 }
+      500,
     );
   }
 }

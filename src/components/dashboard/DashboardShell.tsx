@@ -16,7 +16,7 @@ import {
   dashboardQueryKeys,
   fetchDashboardData,
 } from "@/lib/dashboard-data";
-import { startGlobalNavigationProgress } from "@/lib/navigation-progress";
+import { startTabNavigationIndicator } from "@/lib/tab-navigation";
 
 type DashboardUser = {
   id: string;
@@ -212,7 +212,7 @@ function DashboardShellContent({
         method: "POST",
       });
 
-      startGlobalNavigationProgress();
+      startTabNavigationIndicator();
       router.replace("/login");
     } finally {
       setLoggingOut(false);

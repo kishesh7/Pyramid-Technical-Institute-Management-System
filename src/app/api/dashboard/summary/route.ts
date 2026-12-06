@@ -5,20 +5,45 @@ import { checkPermission } from "@/lib/permissions";
 
 export const runtime = "nodejs";
 
-export async function GET() {
-  const requestStartedAt = performance.now();
+type DashboardCounts = {
+  members: bigint;
+  beneficiaries: bigint;
+  donors: bigint;
+  eligibleCertificates: bigint;
+  issuedCertificates: bigint;
+  upcomingPrograms: bigint;
+  ongoingPrograms: bigint;
+  completedPrograms: bigint;
+};
+
+async function measureQuery<T>(
+  query: () => Promise<T>,
+  onComplete: (durationMs: number) => void,
+): Promise<T> {
+  const startedAt = performance.now();
 
   try {
-    // 1. Measure authentication
+    return await query();
+  } finally {
+    onComplete(performance.now() - startedAt);
+  }
+}
+
+export async function GET() {
+  const requestStartedAt = performance.now();
+  let authMs = 0;
+  let databaseMs = 0;
+  let countsQueryMs = 0;
+  let donationsQueryMs = 0;
+
+  try {
     const authStartedAt = performance.now();
-
     const access = await checkPermission("dashboard.view");
-
-    const authMs = performance.now() - authStartedAt;
+    authMs = performance.now() - authStartedAt;
 
     if (!access.authorized) {
       console.info("[dashboard-summary] Unauthorized", {
-        authMs: authMs.toFixed(1),
+        authMs,
         totalMs: (performance.now() - requestStartedAt).toFixed(1),
       });
 
@@ -34,89 +59,90 @@ export async function GET() {
       );
     }
 
-    // 2. Measure database queries
-    const databaseStartedAt = performance.now();
+    const [countRows, donationGroups] = await (async () => {
+      const databaseStartedAt = performance.now();
 
-    const [
-      members,
-      beneficiaries,
-      donors,
-      eligibleCertificates,
-      issuedCertificates,
-      programGroups,
-      donationGroups,
-    ] = await Promise.all([
-      prisma.member.count({
-        where: { status: "ACTIVE" },
-      }),
-
-      prisma.beneficiary.count({
-        where: { status: "ACTIVE" },
-      }),
-
-      prisma.donor.count({
-        where: { status: "ACTIVE" },
-      }),
-
-      prisma.enrollmentApplication.count({
-        where: {
-          status: "COMPLETED",
-          completedAt: { not: null },
-          certificate: null,
-        },
-      }),
-
-      prisma.certificate.count(),
-
-      prisma.program.groupBy({
-        by: ["trainingStatus"],
-        where: {
-          status: "ACTIVE",
-          project: {
-            status: {
-              in: ["PLANNING", "ACTIVE", "COMPLETED"],
+      try {
+        return await Promise.all([
+          measureQuery(
+            () =>
+              prisma.$queryRaw<DashboardCounts[]>`
+                SELECT
+                  (SELECT COUNT(*) FROM \`Member\`
+                    WHERE \`status\` = 'ACTIVE') AS \`members\`,
+                  (SELECT COUNT(*) FROM \`Beneficiary\`
+                    WHERE \`status\` = 'ACTIVE') AS \`beneficiaries\`,
+                  (SELECT COUNT(*) FROM \`Donor\`
+                    WHERE \`status\` = 'ACTIVE') AS \`donors\`,
+                  (SELECT COUNT(*) FROM \`EnrollmentApplication\` AS \`application\`
+                    WHERE \`application\`.\`status\` = 'COMPLETED'
+                      AND \`application\`.\`completedAt\` IS NOT NULL
+                      AND NOT EXISTS (
+                        SELECT 1 FROM \`Certificate\` AS \`certificate\`
+                        WHERE \`certificate\`.\`enrollmentId\` = \`application\`.\`id\`
+                      )) AS \`eligibleCertificates\`,
+                  (SELECT COUNT(*) FROM \`Certificate\`) AS \`issuedCertificates\`,
+                  \`programCounts\`.\`upcomingPrograms\`,
+                  \`programCounts\`.\`ongoingPrograms\`,
+                  \`programCounts\`.\`completedPrograms\`
+                FROM (
+                  SELECT
+                    COUNT(CASE WHEN \`program\`.\`trainingStatus\` = 'UPCOMING' THEN 1 END) AS \`upcomingPrograms\`,
+                    COUNT(CASE WHEN \`program\`.\`trainingStatus\` = 'ONGOING' THEN 1 END) AS \`ongoingPrograms\`,
+                    COUNT(CASE WHEN \`program\`.\`trainingStatus\` = 'COMPLETED' THEN 1 END) AS \`completedPrograms\`
+                  FROM \`Program\` AS \`program\`
+                  INNER JOIN \`Project\` AS \`project\`
+                    ON \`project\`.\`id\` = \`program\`.\`projectId\`
+                  WHERE \`program\`.\`status\` = 'ACTIVE'
+                    AND \`project\`.\`status\` IN ('PLANNING', 'ACTIVE', 'COMPLETED')
+                ) AS \`programCounts\`
+              `,
+            (durationMs) => {
+              countsQueryMs = durationMs;
             },
-          },
-        },
-        _count: { _all: true },
-      }),
+          ),
+          measureQuery(
+            () =>
+              prisma.donation.groupBy({
+                by: ["currency"],
+                _sum: { amount: true },
+                _count: { _all: true },
+                orderBy: { currency: "asc" },
+              }),
+            (durationMs) => {
+              donationsQueryMs = durationMs;
+            },
+          ),
+        ]);
+      } finally {
+        databaseMs = performance.now() - databaseStartedAt;
+      }
+    })();
 
-      prisma.donation.groupBy({
-        by: ["currency"],
-        _sum: { amount: true },
-        _count: { _all: true },
-        orderBy: { currency: "asc" },
-      }),
-    ]);
+    const counts = countRows[0];
+    if (!counts) {
+      throw new Error("Dashboard count query returned no result.");
+    }
 
-    const databaseMs = performance.now() - databaseStartedAt;
-
-    // 3. Calculate program statistics
-    const programCount = (
-      status: "UPCOMING" | "ONGOING" | "COMPLETED",
-    ) =>
-      programGroups.find(
-        (group) => group.trainingStatus === status,
-      )?._count._all ?? 0;
-
-    // 4. Performance logs
     console.info("[dashboard-summary] Performance", {
-      authMs: authMs.toFixed(1),
-      databaseMs: databaseMs.toFixed(1),
+      status: 200,
+      authMs,
+      databaseMs,
+      countsQueryMs,
+      donationsQueryMs,
       totalMs: (performance.now() - requestStartedAt).toFixed(1),
     });
 
-    // 5. Return dashboard data
     return NextResponse.json({
       success: true,
       summary: {
-        members,
-        beneficiaries,
-        donors,
+        members: Number(counts.members),
+        beneficiaries: Number(counts.beneficiaries),
+        donors: Number(counts.donors),
         programs: {
-          upcoming: programCount("UPCOMING"),
-          ongoing: programCount("ONGOING"),
-          completed: programCount("COMPLETED"),
+          upcoming: Number(counts.upcomingPrograms),
+          ongoing: Number(counts.ongoingPrograms),
+          completed: Number(counts.completedPrograms),
         },
         donations: donationGroups.map((group) => ({
           currency: group.currency,
@@ -124,13 +150,21 @@ export async function GET() {
           count: group._count._all,
         })),
         certificates: {
-          eligible: eligibleCertificates,
-          issued: issuedCertificates,
+          eligible: Number(counts.eligibleCertificates),
+          issued: Number(counts.issuedCertificates),
         },
       },
     });
   } catch (error) {
     console.error("[dashboard-summary] Error:", error);
+    console.info("[dashboard-summary] Performance", {
+      status: 500,
+      authMs,
+      databaseMs,
+      countsQueryMs,
+      donationsQueryMs,
+      totalMs: (performance.now() - requestStartedAt).toFixed(1),
+    });
 
     return NextResponse.json(
       {

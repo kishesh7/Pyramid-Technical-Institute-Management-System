@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import GlobalTopSpinner, {
-  GlobalTopSpinnerVisual,
-} from "@/components/GlobalTopSpinner";
+import TabNavigationSpinner from "@/components/TabNavigationSpinner";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,6 +12,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en">
       <head>
+        <link
+          id="pti-favicon"
+          rel="icon"
+          type="image/svg+xml"
+          href="/pti-favicon.svg"
+        />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
@@ -22,8 +26,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         />
       </head>
       <body>
-        <Suspense fallback={<GlobalTopSpinnerVisual state="loading" />}>
-          <GlobalTopSpinner />
+        <Suspense fallback={null}>
+          <TabNavigationSpinner />
         </Suspense>
         {children}
       </body>

@@ -1,6 +1,6 @@
 
 import { redirect } from "next/navigation";
-import { checkPermission } from "@/lib/permissions";
+import { checkPermissionCached } from "@/lib/permissions";
 
 export const runtime = "nodejs";
 
@@ -9,7 +9,7 @@ export default async function EnrollmentsLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const access = await checkPermission("enrollments.view");
+  const access = await checkPermissionCached("enrollments.view");
 
   if (access.status === 401) {
     redirect("/login");

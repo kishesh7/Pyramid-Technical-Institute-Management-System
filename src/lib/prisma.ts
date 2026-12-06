@@ -30,9 +30,32 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-export const prisma =
+const basePrisma =
   globalForPrisma.prisma ?? new PrismaClient({ adapter });
 
+export const prisma = basePrisma.$extends({
+  query: {
+    async $allOperations({ model, operation, args, query }) {
+      const startedAt = performance.now();
+
+      try {
+        return await query(args);
+      } finally {
+        const durationMs = performance.now() - startedAt;
+
+        if (durationMs >= 100) {
+          console.info("[prisma] Slow query", {
+            event: "prisma.slow_query",
+            model: model ?? "raw",
+            operation,
+            durationMs: Number(durationMs.toFixed(2)),
+          });
+        }
+      }
+    },
+  },
+});
+
 if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
+  globalForPrisma.prisma = basePrisma;
 }

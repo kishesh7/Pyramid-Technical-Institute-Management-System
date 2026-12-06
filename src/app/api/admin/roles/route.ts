@@ -222,9 +222,12 @@ export async function POST(request: Request) {
         select: { id: true, name: true, description: true },
       });
 
-      for (const permission of permissions) {
-        await transaction.rolePermission.create({
-          data: { roleId: created.id, permissionId: permission.id },
+      if (permissions.length > 0) {
+        await transaction.rolePermission.createMany({
+          data: permissions.map((permission) => ({
+            roleId: created.id,
+            permissionId: permission.id,
+          })),
         });
       }
 

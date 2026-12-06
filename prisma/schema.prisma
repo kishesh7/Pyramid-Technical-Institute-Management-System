@@ -336,6 +336,7 @@ model EnrollmentApplication {
 
   @@index([programId])
   @@index([status])
+  @@index([status, createdAt])
   @@index([createdAt])
 }
 

@@ -136,9 +136,12 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     const role = await prisma.$transaction(async (transaction) => {
       if (hasPermissions && permissions) {
         await transaction.rolePermission.deleteMany({ where: { roleId: id } });
-        for (const permission of permissions) {
-          await transaction.rolePermission.create({
-            data: { roleId: id, permissionId: permission.id },
+        if (permissions.length > 0) {
+          await transaction.rolePermission.createMany({
+            data: permissions.map((permission) => ({
+              roleId: id,
+              permissionId: permission.id,
+            })),
           });
         }
       }
